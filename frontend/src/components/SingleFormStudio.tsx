@@ -1,5 +1,4 @@
 import React, { useRef, useState } from "react";
-import { resolveApiUrl } from "../api/posterApi";
 import {
   Check,
   CheckCircle2,
