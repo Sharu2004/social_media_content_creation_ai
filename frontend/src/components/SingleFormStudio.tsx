@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { resolveApiUrl } from "../api/posterApi";
 import {
   Check,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
   Upload,
   Wand2,
 } from "lucide-react";
+import { resolveApiUrl } from "../api/posterApi";
 import {
   ComposePosterResponse,
   PosterEditorState,
@@ -502,14 +504,14 @@ export const SingleFormStudio: React.FC<SingleFormStudioProps> = ({
                   <Sliders className="h-3.5 w-3.5 text-indigo-400" /> Edit Layout / Drag
                 </button>
                 <a
-                  href={`/api/poster/download/${composedPoster.poster_id}?format=png`}
+                  href={resolveApiUrl(`/api/poster/download/${composedPoster.poster_id}?format=png`)}
                   download
                   className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500"
                 >
                   <Download className="h-3.5 w-3.5" /> PNG
                 </a>
                 <a
-                  href={`/api/poster/download/${composedPoster.poster_id}?format=jpeg`}
+                  href={resolveApiUrl(`/api/poster/download/${composedPoster.poster_id}?format=jpeg`)}
                   download
                   className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-500"
                 >

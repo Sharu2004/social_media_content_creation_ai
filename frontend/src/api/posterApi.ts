@@ -8,6 +8,16 @@ import {
   UploadResponse,
 } from "../types/poster";
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+
+export function resolveApiUrl(path: string): string {
+  if (!path) return path;
+  if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("data:")) {
+    return path;
+  }
+  return `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
@@ -23,29 +33,31 @@ async function handleResponse<T>(res: Response): Promise<T> {
 }
 
 export async function fetchHealth() {
-  const res = await fetch("/api/health");
+  const res = await fetch(resolveApiUrl("/api/health"));
   return handleResponse<{ status: string; providers: Record<string, unknown> }>(res);
 }
 
 export async function fetchPosterOptions(): Promise<PosterOptions> {
-  const res = await fetch("/api/poster/options");
+  const res = await fetch(resolveApiUrl("/api/poster/options"));
   return handleResponse<PosterOptions>(res);
 }
 
 export async function uploadProductImage(file: File): Promise<UploadResponse> {
   const form = new FormData();
   form.append("file", file);
-  const res = await fetch("/api/poster/upload", { method: "POST", body: form });
-  return handleResponse<UploadResponse>(res);
+  const res = await fetch(resolveApiUrl("/api/poster/upload"), { method: "POST", body: form });
+  const data = await handleResponse<UploadResponse>(res);
+  return { ...data, original_url: resolveApiUrl(data.original_url) };
 }
 
 export async function removeBackground(imageId: string, modelName = "u2net"): Promise<RemoveBackgroundResponse> {
-  const res = await fetch("/api/poster/remove-background", {
+  const res = await fetch(resolveApiUrl("/api/poster/remove-background"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ image_id: imageId, model_name: modelName }),
   });
-  return handleResponse<RemoveBackgroundResponse>(res);
+  const data = await handleResponse<RemoveBackgroundResponse>(res);
+  return { ...data, cutout_url: resolveApiUrl(data.cutout_url) };
 }
 
 export async function analyzeProduct(payload: {
@@ -55,7 +67,7 @@ export async function analyzeProduct(payload: {
   brand_name?: string;
   product_description?: string;
 }): Promise<ProductAnalysisResult> {
-  const res = await fetch("/api/poster/analyze-product", {
+  const res = await fetch(resolveApiUrl("/api/poster/analyze-product"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -76,42 +88,60 @@ export async function generateBackground(payload: {
   user_prompt?: string;
   seed?: number;
 }): Promise<GenerateBackgroundResponse> {
-  const res = await fetch("/api/poster/generate-background", {
+  const res = await fetch(resolveApiUrl("/api/poster/generate-background"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return handleResponse<GenerateBackgroundResponse>(res);
+  const data = await handleResponse<GenerateBackgroundResponse>(res);
+  return { ...data, background_url: resolveApiUrl(data.background_url) };
 }
 
 export async function composePoster(payload: Record<string, unknown>): Promise<ComposePosterResponse> {
-  const res = await fetch("/api/poster/compose", {
+  const res = await fetch(resolveApiUrl("/api/poster/compose"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return handleResponse<ComposePosterResponse>(res);
+  const data = await handleResponse<ComposePosterResponse>(res);
+  return {
+    ...data,
+    poster_url: resolveApiUrl(data.poster_url),
+    download_url: resolveApiUrl(data.download_url),
+  };
 }
 
 export async function regeneratePoster(payload: {
   background_request: Record<string, unknown>;
   compose_request: Record<string, unknown>;
 }): Promise<ComposePosterResponse> {
-  const res = await fetch("/api/poster/regenerate", {
+  const res = await fetch(resolveApiUrl("/api/poster/regenerate"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return handleResponse<ComposePosterResponse>(res);
+  const data = await handleResponse<ComposePosterResponse>(res);
+  return {
+    ...data,
+    poster_url: resolveApiUrl(data.poster_url),
+    download_url: resolveApiUrl(data.download_url),
+  };
 }
 
 export async function fetchPosterHistory(): Promise<{ items: ComposePosterResponse[] }> {
-  const res = await fetch("/api/poster/history");
-  return handleResponse<{ items: ComposePosterResponse[] }>(res);
+  const res = await fetch(resolveApiUrl("/api/poster/history"));
+  const data = await handleResponse<{ items: ComposePosterResponse[] }>(res);
+  return {
+    items: data.items.map((item) => ({
+      ...item,
+      poster_url: resolveApiUrl(item.poster_url),
+      download_url: resolveApiUrl(item.download_url),
+    })),
+  };
 }
 
 export async function generateSocialKit(payload: Record<string, unknown>): Promise<SocialKitResponse> {
-  const res = await fetch("/api/poster/generate-social-kit", {
+  const res = await fetch(resolveApiUrl("/api/poster/generate-social-kit"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
