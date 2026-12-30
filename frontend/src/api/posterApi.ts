@@ -19,15 +19,21 @@ export function resolveApiUrl(path: string): string {
 }
 
 async function handleResponse<T>(res: Response): Promise<T> {
+  const ct = res.headers.get("content-type") || "";
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
-    try {
-      const data = await res.json();
-      if (data?.detail) message = data.detail;
-    } catch {
-      // ignore parse errors
+    if (ct.includes("application/json")) {
+      try {
+        const data = await res.json();
+        if (data?.detail) message = data.detail;
+      } catch {
+        // ignore parse errors
+      }
     }
     throw new Error(message);
+  }
+  if (!ct.includes("application/json")) {
+    throw new Error("Backend API is not connected (received HTML instead of JSON).");
   }
   return res.json() as Promise<T>;
 }
