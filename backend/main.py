@@ -12,17 +12,12 @@ from PIL import Image, ImageOps
 from config import (
     ALLOWED_EXTENSIONS,
     ALLOWED_MIME_TYPES,
-    BG_PROVIDER,
     COLOR_PALETTES,
     DESIGN_TEMPLATES,
-    GEMINI_API_KEY,
     MAX_UPLOAD_BYTES,
-    OPENAI_API_KEY,
     ORIGINALS_DIR,
     POSTER_CATEGORIES,
     POSTER_DIMENSIONS,
-    REMOVE_BG_API_KEY,
-    STABILITY_API_KEY,
     STORAGE_DIR,
     VISUAL_STYLES,
 )
@@ -64,16 +59,12 @@ app.mount("/storage", StaticFiles(directory=str(STORAGE_DIR)), name="storage")
 async def health_check():
     return {
         "status": "ok",
+        "mode": "local_memory",
         "providers": {
-            "background_removal": "remove.bg" if REMOVE_BG_API_KEY else "rembg (local u2net)",
-            "product_analysis": "gemini_vision" if GEMINI_API_KEY else "local_vision_analyzer",
-            "background_generation": BG_PROVIDER,
-            "cloud_keys_configured": {
-                "gemini": bool(GEMINI_API_KEY),
-                "openai": bool(OPENAI_API_KEY),
-                "stability": bool(STABILITY_API_KEY),
-                "remove_bg": bool(REMOVE_BG_API_KEY),
-            },
+            "background_removal": "rembg (local u2net)",
+            "product_analysis": "local_vision_analyzer",
+            "background_generation": "studio_procedural",
+            "social_kit": "socialgen_local_copywriter",
         },
     }
 

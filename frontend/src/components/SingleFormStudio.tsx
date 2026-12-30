@@ -503,15 +503,23 @@ export const SingleFormStudio: React.FC<SingleFormStudioProps> = ({
                   <Sliders className="h-3.5 w-3.5 text-indigo-400" /> Edit Layout / Drag
                 </button>
                 <a
-                  href={resolveApiUrl(`/api/poster/download/${composedPoster.poster_id}?format=png`)}
-                  download
+                  href={
+                    composedPoster.download_url.startsWith("data:")
+                      ? composedPoster.download_url
+                      : resolveApiUrl(`/api/poster/download/${composedPoster.poster_id}?format=png`)
+                  }
+                  download={`socialgen-poster-${composedPoster.width}x${composedPoster.height}.png`}
                   className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500"
                 >
                   <Download className="h-3.5 w-3.5" /> PNG
                 </a>
                 <a
-                  href={resolveApiUrl(`/api/poster/download/${composedPoster.poster_id}?format=jpeg`)}
-                  download
+                  href={
+                    composedPoster.download_url.startsWith("data:")
+                      ? composedPoster.download_url
+                      : resolveApiUrl(`/api/poster/download/${composedPoster.poster_id}?format=jpeg`)
+                  }
+                  download={`socialgen-poster-${composedPoster.width}x${composedPoster.height}.jpg`}
                   className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-500"
                 >
                   <Download className="h-3.5 w-3.5" /> JPEG

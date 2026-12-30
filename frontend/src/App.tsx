@@ -24,6 +24,14 @@ import { StageEditor } from "./components/StageEditor";
 import { StageUpload } from "./components/StageUpload";
 import { SingleFormStudio } from "./components/SingleFormStudio";
 import {
+  localAnalyzeProduct,
+  localComposePosterDataUrl,
+  localGenerateBackgroundDataUrl,
+  localGenerateSocialKit,
+  localIsolateProduct,
+  localReadImageDimensions,
+} from "./utils/localStudio";
+import {
   ColorPalette,
   ComposePosterResponse,
   GenerateBackgroundResponse,
@@ -205,6 +213,43 @@ export function App() {
     setCutoutData(null);
     setAnalysisData(null);
     try {
+      if (!backendConnected) {
+        const localUrl = URL.createObjectURL(file);
+        const dims = await localReadImageDimensions(localUrl);
+        const imgId = `local_${Date.now()}`;
+        setUploadData({
+          image_id: imgId,
+          filename: file.name,
+          original_url: localUrl,
+          width: dims.width,
+          height: dims.height,
+          format: file.type || "PNG",
+          size_bytes: file.size,
+        });
+        setIsUploading(false);
+
+        setIsRemovingBg(true);
+        const iso = await localIsolateProduct(localUrl);
+        setCutoutData({
+          image_id: imgId,
+          cutout_id: `cut_${Date.now()}`,
+          cutout_url: iso.dataUrl,
+          width: iso.width,
+          height: iso.height,
+          provider: "browser_local_memory",
+        });
+        setIsRemovingBg(false);
+
+        setIsAnalyzing(true);
+        const analysis = localAnalyzeProduct(productName, productDescription);
+        setAnalysisData(analysis);
+        setCategory(analysis.product_category);
+        setStyle(analysis.recommended_style);
+        setHeadline(analysis.suggested_headline);
+        setSubtitle(analysis.suggested_subtitle);
+        return;
+      }
+
       const up = await uploadProductImage(file);
       setUploadData(up);
       setIsUploading(false);
@@ -239,6 +284,43 @@ export function App() {
 
   const handleUploadLogo = async (file: File) => {
     try {
+      if (!backendConnected) {
+        const localUrl = URL.createObjectURL(file);
+        const dims = await localReadImageDimensions(localUrl);
+        const imgId = `local_${Date.now()}`;
+        setUploadData({
+          image_id: imgId,
+          filename: file.name,
+          original_url: localUrl,
+          width: dims.width,
+          height: dims.height,
+          format: file.type || "PNG",
+          size_bytes: file.size,
+        });
+        setIsUploading(false);
+
+        setIsRemovingBg(true);
+        const iso = await localIsolateProduct(localUrl);
+        setCutoutData({
+          image_id: imgId,
+          cutout_id: `cut_${Date.now()}`,
+          cutout_url: iso.dataUrl,
+          width: iso.width,
+          height: iso.height,
+          provider: "browser_local_memory",
+        });
+        setIsRemovingBg(false);
+
+        setIsAnalyzing(true);
+        const analysis = localAnalyzeProduct(productName, productDescription);
+        setAnalysisData(analysis);
+        setCategory(analysis.product_category);
+        setStyle(analysis.recommended_style);
+        setHeadline(analysis.suggested_headline);
+        setSubtitle(analysis.suggested_subtitle);
+        return;
+      }
+
       const up = await uploadProductImage(file);
       setBrandLogoId(up.image_id);
       setBrandLogoUrl(up.original_url);
@@ -249,6 +331,43 @@ export function App() {
 
   const handleUploadCustomBg = async (file: File) => {
     try {
+      if (!backendConnected) {
+        const localUrl = URL.createObjectURL(file);
+        const dims = await localReadImageDimensions(localUrl);
+        const imgId = `local_${Date.now()}`;
+        setUploadData({
+          image_id: imgId,
+          filename: file.name,
+          original_url: localUrl,
+          width: dims.width,
+          height: dims.height,
+          format: file.type || "PNG",
+          size_bytes: file.size,
+        });
+        setIsUploading(false);
+
+        setIsRemovingBg(true);
+        const iso = await localIsolateProduct(localUrl);
+        setCutoutData({
+          image_id: imgId,
+          cutout_id: `cut_${Date.now()}`,
+          cutout_url: iso.dataUrl,
+          width: iso.width,
+          height: iso.height,
+          provider: "browser_local_memory",
+        });
+        setIsRemovingBg(false);
+
+        setIsAnalyzing(true);
+        const analysis = localAnalyzeProduct(productName, productDescription);
+        setAnalysisData(analysis);
+        setCategory(analysis.product_category);
+        setStyle(analysis.recommended_style);
+        setHeadline(analysis.suggested_headline);
+        setSubtitle(analysis.suggested_subtitle);
+        return;
+      }
+
       const up = await uploadProductImage(file);
       setCustomBgId(up.image_id);
       setCustomBgUrl(up.original_url);
@@ -332,6 +451,96 @@ export function App() {
       setStage(3);
     }
     try {
+      if (!backendConnected) {
+        const dim = options.dimensions[sizeKey] || { label: "Instagram Post", width: 1080, height: 1080 };
+        const pal = options.palettes[colorName] || DEFAULT_PALETTE;
+        setGenStepText("Generating backdrop in browser memory...");
+        const bgUrl = await localGenerateBackgroundDataUrl({
+          width: dim.width,
+          height: dim.height,
+          palette: pal,
+          mode: backgroundMode,
+          userPrompt,
+          customBgUrl,
+        });
+        const bgRes: GenerateBackgroundResponse = {
+          background_id: `bg_${Date.now()}`,
+          background_url: bgUrl,
+          width: dim.width,
+          height: dim.height,
+          provider: "browser_local_memory",
+          palette: pal,
+        };
+        setBgData(bgRes);
+
+        const tplPreset = options?.templates?.[designTemplate];
+        const nextEditor: PosterEditorState = {
+          ...INITIAL_EDITOR_STATE,
+          design_template: designTemplate,
+          show_contact_shadow: enableContactShadow,
+          show_decorations: enableDecorations,
+          product_x: tplPreset?.product_x ?? INITIAL_EDITOR_STATE.product_x,
+          product_y: tplPreset?.product_y ?? INITIAL_EDITOR_STATE.product_y,
+          product_scale: tplPreset?.product_scale ?? INITIAL_EDITOR_STATE.product_scale,
+          headline: headline || productName || "NEW ARRIVAL",
+          subtitle,
+          brand_name: brandName,
+          discount_percentage: discountPercentage,
+          price,
+          cta_text: ctaText || "SHOP NOW",
+          website_or_contact: websiteOrContact,
+          color_name: colorName,
+          custom_color: customColor,
+          headline_color: pal.text,
+          subtitle_color: pal.text,
+          cta_bg_color: pal.accent,
+        };
+        setEditorState(nextEditor);
+        setUndoStack([]);
+        setRedoStack([]);
+
+        setGenStepText("Composing poster in browser memory...");
+        const posterDataUrl = await localComposePosterDataUrl({
+          dimension: dim,
+          cutoutUrl: cutoutData.cutout_url,
+          backgroundUrl: bgUrl,
+          palette: pal,
+          editorState: nextEditor,
+        });
+        const composedLocal: ComposePosterResponse = {
+          poster_id: `poster_${Date.now()}`,
+          poster_url: posterDataUrl,
+          download_url: posterDataUrl,
+          width: dim.width,
+          height: dim.height,
+          format: "png",
+          created_at: new Date().toISOString(),
+          metadata: { headline: nextEditor.headline, brand_name: brandName },
+        };
+        setComposedPoster(composedLocal);
+
+        if (enableSocialKit) {
+          setSocialKit(
+            localGenerateSocialKit({
+              productName,
+              brandName,
+              productDescription,
+              category,
+              style,
+              headline: nextEditor.headline,
+              discountPercentage,
+              price,
+              ctaText: nextEditor.cta_text,
+              websiteOrContact,
+              dimension: dim,
+              targetAudience,
+              audiencePainPoint,
+            })
+          );
+        }
+        return;
+      }
+
       setGenStepText("Generating advertising backdrop...");
       const bg = await generateBackground({
         category,
@@ -653,10 +862,9 @@ export function App() {
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {!backendConnected && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-200">
             <span>
-              <strong>Backend API not connected:</strong> Deploy the Python backend (<code>backend/Dockerfile</code>) and set{" "}
-              <code>VITE_API_BASE_URL</code> in Netlify Site Settings to enable AI background removal (<code>rembg</code>) and server-side poster generation.
+              <strong>Local Browser Memory Mode:</strong> Running 100% locally in your browser with no external API keys required.
             </span>
           </div>
         )}

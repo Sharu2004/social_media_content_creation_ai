@@ -1,9 +1,6 @@
-import os
 from pathlib import Path
-from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(BASE_DIR / ".env")
 
 STORAGE_DIR = BASE_DIR / "storage"
 ORIGINALS_DIR = STORAGE_DIR / "originals"
@@ -18,22 +15,7 @@ for d in (ORIGINALS_DIR, CUTOUTS_DIR, BACKGROUNDS_DIR, POSTERS_DIR, DATA_DIR):
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/webp"}
-MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "15")) * 1024 * 1024
-
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_VISION_MODEL = os.getenv("GEMINI_VISION_MODEL", "gemini-2.0-flash").strip()
-GEMINI_IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image").strip()
-
-_raw_bg_provider = os.getenv("BG_PROVIDER", "").strip().lower()
-if _raw_bg_provider and _raw_bg_provider != "studio_procedural":
-    BG_PROVIDER = _raw_bg_provider
-elif GEMINI_API_KEY:
-    BG_PROVIDER = "gemini_image"
-else:
-    BG_PROVIDER = "studio_procedural"
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
-STABILITY_API_KEY = os.getenv("STABILITY_API_KEY", "").strip()
-REMOVE_BG_API_KEY = os.getenv("REMOVE_BG_API_KEY", "").strip()
+MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 
 POSTER_DIMENSIONS = {
     "instagram_post": {"label": "Instagram Post", "width": 1080, "height": 1080},

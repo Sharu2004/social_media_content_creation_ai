@@ -1,9 +1,6 @@
-import json
 from typing import Dict, List, Optional
 
-import httpx
-
-from config import GEMINI_API_KEY, GEMINI_VISION_MODEL, POSTER_DIMENSIONS
+from config import POSTER_DIMENSIONS
 from models.schemas import (
     AudiencePromptItem,
     GenerateSocialKitRequest,
@@ -183,59 +180,4 @@ def _build_local_kit(req: GenerateSocialKitRequest) -> GenerateSocialKitResponse
 
 
 async def generate_social_kit(req: GenerateSocialKitRequest) -> GenerateSocialKitResponse:
-    if GEMINI_API_KEY:
-        dim = POSTER_DIMENSIONS.get(req.size_key, POSTER_DIMENSIONS["instagram_post"])
-        prompt = (
-            "You are a social media marketing strategist. Create a ready-to-publish post kit for this product poster.\n"
-            f"Product: {req.product_name or 'N/A'}\n"
-            f"Brand: {req.brand_name or 'N/A'}\n"
-            f"Description: {req.product_description or 'N/A'}\n"
-            f"Category: {req.category}\n"
-            f"Style: {req.style}\n"
-            f"Headline: {req.headline or 'N/A'}\n"
-            f"Subtitle: {req.subtitle or 'N/A'}\n"
-            f"Discount: {req.discount_percentage or 'None'}\n"
-            f"Price: {req.price or 'None'}\n"
-            f"CTA: {req.cta_text}\n"
-            f"Website/Contact: {req.website_or_contact or 'N/A'}\n"
-            f"Target Format: {dim['label']} ({dim['width']}x{dim['height']})\n"
-            f"User Audience Notes: {req.target_audience or 'Not specified'}\n"
-            f"Audience Pain Point: {req.audience_pain_point or 'Not specified'}\n"
-            f"User Custom Creative Prompt: {req.user_prompt or 'Not specified'}\n\n"
-            "Return ONLY valid JSON with keys:\n"
-            "- caption: engaging social post caption with hook, value, offer, and CTA\n"
-            "- hashtags: array of 8-10 relevant hashtags starting with #\n"
-            "- target_audience_summary: concise 1-2 sentence ideal buyer profile\n"
-            "- audience_questions: array of 4 objects {question, suggestion} to help refine targeting\n"
-            "- posting_steps: array of 4 actionable step-by-step instructions to post this exact format\n"
-            "- posting_options_to_enable: array of 4-5 objects {option, setting, reason} telling the user which platform toggles/options to turn ON when posting"
-        )
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_VISION_MODEL}:generateContent"
-        try:
-            async with httpx.AsyncClient(timeout=25.0) as client:
-                resp = await client.post(
-                    url,
-                    params={"key": GEMINI_API_KEY},
-                    json={
-                        "contents": [{"parts": [{"text": prompt}]}],
-                        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.6},
-                    },
-                )
-            if resp.status_code == 200:
-                raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-                parsed = json.loads(raw)
-                return GenerateSocialKitResponse(
-                    caption=parsed["caption"],
-                    hashtags=parsed["hashtags"],
-                    target_audience_summary=parsed["target_audience_summary"],
-                    audience_questions=[AudiencePromptItem(**q) for q in parsed["audience_questions"]],
-                    posting_steps=parsed["posting_steps"],
-                    posting_options_to_enable=[
-                        PostingOptionItem(**o) for o in parsed.get("posting_options_to_enable", [])
-                    ],
-                    provider=f"gemini ({GEMINI_VISION_MODEL})",
-                )
-        except Exception:
-            pass
-
     return _build_local_kit(req)

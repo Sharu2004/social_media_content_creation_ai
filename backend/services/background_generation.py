@@ -1,25 +1,16 @@
-import base64
-import io
-import math
 import random
 import uuid
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
-import httpx
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from config import (
     BACKGROUNDS_DIR,
-    BG_PROVIDER,
     COLOR_PALETTES,
-    GEMINI_API_KEY,
-    GEMINI_IMAGE_MODEL,
-    OPENAI_API_KEY,
     ORIGINALS_DIR,
     POSTER_DIMENSIONS,
-    STABILITY_API_KEY,
 )
 from models.schemas import GenerateBackgroundRequest
 
@@ -269,72 +260,6 @@ def _render_studio_procedural(
     return combined
 
 
-async def _try_cloud_ai_background(
-    provider: str,
-    prompt: str,
-    width: int,
-    height: int,
-) -> Optional[Image.Image]:
-    if provider in ("gemini_image", "gemini_imagen") and GEMINI_API_KEY:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_IMAGE_MODEL}:generateContent"
-            payload = {
-                "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
-            }
-            async with httpx.AsyncClient(timeout=60.0) as client:
-                resp = await client.post(url, params={"key": GEMINI_API_KEY}, json=payload)
-            if resp.status_code == 200:
-                candidates = resp.json().get("candidates", [])
-                for cand in candidates:
-                    for part in cand.get("content", {}).get("parts", []):
-                        inline = part.get("inlineData") or part.get("inline_data")
-                        if inline and inline.get("data"):
-                            img = Image.open(io.BytesIO(base64.b64decode(inline["data"]))).convert("RGBA")
-                            return ImageOps.fit(img, (width, height), method=Image.Resampling.LANCZOS)
-            else:
-                print(f"[background_generation] Gemini image API returned {resp.status_code}: {resp.text[:300]}")
-        except Exception as exc:
-            print(f"[background_generation] Gemini image generation error: {exc}")
-            return None
-
-    if provider == "openai" and OPENAI_API_KEY:
-        try:
-            async with httpx.AsyncClient(timeout=60.0) as client:
-                resp = await client.post(
-                    "https://api.openai.com/v1/images/generations",
-                    headers={"Authorization": f"Bearer {OPENAI_API_KEY}"},
-                    json={
-                        "model": "gpt-image-1",
-                        "prompt": prompt,
-                        "size": "1024x1024",
-                    },
-                )
-            if resp.status_code == 200:
-                b64 = resp.json()["data"][0]["b64_json"]
-                img = Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGBA")
-                return ImageOps.fit(img, (width, height), method=Image.Resampling.LANCZOS)
-        except Exception:
-            return None
-
-    if provider == "stability" and STABILITY_API_KEY:
-        try:
-            async with httpx.AsyncClient(timeout=60.0) as client:
-                resp = await client.post(
-                    "https://api.stability.ai/v2beta/stable-image/generate/core",
-                    headers={"Authorization": f"Bearer {STABILITY_API_KEY}", "Accept": "image/*"},
-                    files={"none": ""},
-                    data={"prompt": prompt, "output_format": "png"},
-                )
-            if resp.status_code == 200:
-                img = Image.open(io.BytesIO(resp.content)).convert("RGBA")
-                return ImageOps.fit(img, (width, height), method=Image.Resampling.LANCZOS)
-        except Exception:
-            return None
-
-    return None
-
-
 async def generate_background(req: GenerateBackgroundRequest) -> Tuple[str, Path, int, int, str, Dict[str, str]]:
     dims = POSTER_DIMENSIONS.get(req.size_key, POSTER_DIMENSIONS["instagram_post"])
     width, height = dims["width"], dims["height"]
@@ -360,21 +285,8 @@ async def generate_background(req: GenerateBackgroundRequest) -> Tuple[str, Path
         img = _render_gradient(width, height, palette)
         used_provider = "gradient"
     else:
-        provider = (req.provider or BG_PROVIDER or "studio_procedural").lower()
-        prompt = (
-            f"Empty commercial advertising studio backdrop for {req.category}, "
-            f"{req.style} aesthetic, color theme {req.color_name} ({palette['primary']}, {palette['secondary']}), "
-            + (f"custom scene direction: {req.user_prompt.strip()}, " if req.user_prompt and req.user_prompt.strip() else "")
-            + "dramatic studio lighting, empty central podium/stage for product placement, "
-            "no products, no shoes, no bottles, no objects in center, no text, no letters, no watermark."
-        )
-        cloud_img = await _try_cloud_ai_background(provider, prompt, width, height)
-        if cloud_img is not None:
-            img = cloud_img
-            used_provider = provider
-        else:
-            img = _render_studio_procedural(width, height, palette, req.style, req.category, req.seed, req.user_prompt)
-            used_provider = "studio_procedural"
+        img = _render_studio_procedural(width, height, palette, req.style, req.category, req.seed, req.user_prompt)
+        used_provider = "studio_procedural"
 
     img.save(bg_path, format="PNG")
     return bg_id, bg_path, width, height, used_provider, palette

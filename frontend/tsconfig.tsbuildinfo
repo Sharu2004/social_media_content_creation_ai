@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/api/posterapi.ts","./src/components/singleformstudio.tsx","./src/components/stagecustomize.tsx","./src/components/stageeditor.tsx","./src/components/stageupload.tsx","./src/types/poster.ts"],"version":"5.9.3"}
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/api/posterapi.ts","./src/components/singleformstudio.tsx","./src/components/stagecustomize.tsx","./src/components/stageeditor.tsx","./src/components/stageupload.tsx","./src/types/poster.ts","./src/utils/localstudio.ts"],"version":"5.9.3"}

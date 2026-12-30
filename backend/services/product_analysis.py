@@ -1,14 +1,10 @@
-import base64
-import io
-import json
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import List, Optional
 
-import httpx
 import numpy as np
 from PIL import Image, ImageOps
 
-from config import CUTOUTS_DIR, GEMINI_API_KEY, GEMINI_VISION_MODEL, ORIGINALS_DIR
+from config import CUTOUTS_DIR, ORIGINALS_DIR
 from models.schemas import ProductAnalysisResult
 
 
@@ -92,60 +88,6 @@ def _heuristic_category(
     return "Product Advertisement", "Professional Studio"
 
 
-async def _analyze_with_gemini(
-    img: Image.Image,
-    product_name: Optional[str],
-    brand_name: Optional[str],
-    product_description: Optional[str],
-) -> Optional[Dict]:
-    if not GEMINI_API_KEY:
-        return None
-
-    buf = io.BytesIO()
-    preview = img.copy()
-    preview.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
-    preview.save(buf, format="PNG")
-    b64_img = base64.b64encode(buf.getvalue()).decode("utf-8")
-
-    prompt = (
-        "Analyze this isolated product image for an advertising poster studio. "
-        "Do NOT invent technical specs that are not visible or provided. "
-        f"Context provided by user -> Product Name: {product_name or 'N/A'}, "
-        f"Brand: {brand_name or 'N/A'}, Description: {product_description or 'N/A'}.\n"
-        "Return ONLY valid JSON with keys:\n"
-        "- product_category: one of [Product Advertisement, Fashion Advertisement, Food Advertisement, Electronics Advertisement, Cosmetics Advertisement, Shoe Advertisement, Festival Sale, Promotional Offer, Luxury Product Advertisement]\n"
-        "- dominant_colors: array of 3-4 hex color strings\n"
-        "- product_shape: short phrase describing the silhouette/orientation\n"
-        "- visual_features: array of 3 short observed visual traits\n"
-        "- recommended_style: one of [Premium Luxury, Modern Minimal, Bold Commercial, Cinematic, 3D Advertising, Colorful Creative, Professional Studio]\n"
-        "- suggested_headline: punchy 2-4 word ad headline\n"
-        "- suggested_subtitle: concise 5-9 word promotional subtitle"
-    )
-
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_VISION_MODEL}:generateContent"
-    payload = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": prompt},
-                    {"inline_data": {"mime_type": "image/png", "data": b64_img}},
-                ]
-            }
-        ],
-        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3},
-    }
-    try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.post(url, params={"key": GEMINI_API_KEY}, json=payload)
-        if resp.status_code != 200:
-            return None
-        data = resp.json()
-        raw_text = data["candidates"][0]["content"]["parts"][0]["text"]
-        return json.loads(raw_text)
-    except Exception:
-        return None
-
-
 async def analyze_product(
     image_id: str,
     cutout_id: Optional[str] = None,
@@ -167,20 +109,7 @@ async def analyze_product(
     with Image.open(img_path) as raw:
         img = ImageOps.exif_transpose(raw).convert("RGBA")
 
-    gemini_result = await _analyze_with_gemini(img, product_name, brand_name, product_description)
-    if gemini_result:
-        return ProductAnalysisResult(
-            product_category=gemini_result.get("product_category", "Product Advertisement"),
-            dominant_colors=gemini_result.get("dominant_colors", _extract_dominant_colors(img)),
-            product_shape=gemini_result.get("product_shape", "Balanced silhouette"),
-            visual_features=gemini_result.get("visual_features", ["Studio-ready product cutout"]),
-            recommended_style=gemini_result.get("recommended_style", "Professional Studio"),
-            suggested_headline=gemini_result.get("suggested_headline", (product_name or "ELEVATE EVERYDAY").upper()),
-            suggested_subtitle=gemini_result.get("suggested_subtitle", "Designed to stand out in every detail."),
-            provider=f"gemini ({GEMINI_VISION_MODEL})",
-        )
-
-    # Local vision-based fallback (never invents specs)
+    # Local vision-based analysis (runs in own memory, never invents specs)
     colors = _extract_dominant_colors(img)
     shape, features = _infer_shape_and_features(img)
     category, style = _heuristic_category(product_name, product_description, img)
